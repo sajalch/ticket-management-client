@@ -24,6 +24,15 @@ export default function TicketDetails() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    description: "",
+    category: "",
+    priority: "",
+    assignedTo: "",
+  });
   useEffect(() => {
     Promise.all([getTicket(id), getComments(id)])
       .then(([t, c]) => {
@@ -33,6 +42,46 @@ export default function TicketDetails() {
       .catch((e) => setError(getErrorMessage(e)))
       .finally(() => setLoading(false));
   }, [id]);
+  function startEditing() {
+    if (!ticket || user?.role !== "Admin") return;
+    setEditForm({
+      title: ticket.title,
+      description: ticket.description,
+      category: ticket.category,
+      priority: ticket.priority,
+      assignedTo: ticket.assignedTo || "",
+    });
+    setError("");
+    setIsEditing(true);
+  }
+
+  async function saveTicket(e: FormEvent) {
+    e.preventDefault();
+    if (user?.role !== "Admin") return;
+    if (!editForm.title.trim() || !editForm.description.trim()) {
+      setError("Title and description are required.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await updateTicket(id, {
+        title: editForm.title.trim(),
+        description: editForm.description.trim(),
+        category: editForm.category as Ticket["category"],
+        priority: editForm.priority as Ticket["priority"],
+        assignedTo: editForm.assignedTo.trim() || "Unassigned",
+      });
+      setTicket(updated);
+      setIsEditing(false);
+    } catch (e) {
+      setError(getErrorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function changeStatus(status: TicketStatus) {
     try {
       const updated = await updateTicket(id, { status });
@@ -93,9 +142,16 @@ export default function TicketDetails() {
         </div>
         <div className="heading-actions">
           {user?.role === "Admin" && (
-            <button className="button danger-outline" onClick={remove}>
-              Delete
-            </button>
+            <>
+              {!isEditing && (
+                <button className="button primary" onClick={startEditing}>
+                  Edit ticket
+                </button>
+              )}
+              <button className="button danger-outline" onClick={remove}>
+                Delete
+              </button>
+            </>
           )}
           <Link className="button secondary" to="/tickets">
             Back
@@ -111,25 +167,127 @@ export default function TicketDetails() {
               <p className="muted">Description and ticket metadata</p>
             </div>
           </div>
-          <p className="description-text">{ticket.description}</p>
-          <div className="detail-meta">
-            <div>
-              <span>Category</span>
-              <strong>{ticket.category}</strong>
-            </div>
-            <div>
-              <span>Priority</span>
-              <PriorityBadge value={ticket.priority} />
-            </div>
-            <div>
-              <span>Assigned to</span>
-              <strong>{ticket.assignedTo || "Unassigned"}</strong>
-            </div>
-            <div>
-              <span>Last updated</span>
-              <strong>{new Date(ticket.updatedAt).toLocaleString()}</strong>
-            </div>
-          </div>
+          {isEditing && user?.role === "Admin" ? (
+            <form className="ticket-edit-form" onSubmit={saveTicket}>
+              <label className="field">
+                <span>Title</span>
+                <input
+                  value={editForm.title}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  maxLength={150}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Description</span>
+                <textarea
+                  value={editForm.description}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      description: e.target.value,
+                    }))
+                  }
+                  rows={5}
+                  required
+                />
+              </label>
+              <div className="form-grid">
+                <label className="field">
+                  <span>Category</span>
+                  <select
+                    value={editForm.category}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({
+                        ...prev,
+                        category: e.target.value,
+                      }))
+                    }
+                  >
+                    {["Technical", "Network", "Hardware", "Software"].map(
+                      (value) => (
+                        <option key={value} value={value}>
+                          {value}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Priority</span>
+                  <select
+                    value={editForm.priority}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({
+                        ...prev,
+                        priority: e.target.value,
+                      }))
+                    }
+                  >
+                    {["Low", "Medium", "High", "Critical"].map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label className="field">
+                <span>Assigned to (Member name or email)</span>
+                <input
+                  value={editForm.assignedTo}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      assignedTo: e.target.value,
+                    }))
+                  }
+                  placeholder="Enter member name or email; leave blank for Unassigned"
+                />
+              </label>
+              <div className="form-actions">
+                <button
+                  className="button primary"
+                  type="submit"
+                  disabled={saving}
+                >
+                  {saving ? "Saving..." : "Save changes"}
+                </button>
+                <button
+                  className="button secondary"
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setIsEditing(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <p className="description-text">{ticket.description}</p>
+              <div className="detail-meta">
+                <div>
+                  <span>Category</span>
+                  <strong>{ticket.category}</strong>
+                </div>
+                <div>
+                  <span>Priority</span>
+                  <PriorityBadge value={ticket.priority} />
+                </div>
+                <div>
+                  <span>Assigned to</span>
+                  <strong>{ticket.assignedTo || "Unassigned"}</strong>
+                </div>
+                <div>
+                  <span>Last updated</span>
+                  <strong>{new Date(ticket.updatedAt).toLocaleString()}</strong>
+                </div>
+              </div>
+            </>
+          )}
         </div>
         <div className="panel status-panel">
           <h2>Ticket status</h2>
