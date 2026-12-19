@@ -9,7 +9,7 @@ import {
   getTicket,
   updateTicket,
 } from "../services/tickets";
-import { getErrorMessage } from "../services/api";
+import api, { getErrorMessage } from "../services/api";
 import { PriorityBadge, StatusBadge } from "../components/StatusBadge";
 import Loading from "../components/Loading";
 import { useAuth } from "../context/AuthContext";
@@ -26,6 +26,8 @@ export default function TicketDetails() {
   const [error, setError] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [members, setMembers] = useState<Array<{ name: string; email: string }>>([]);
+  const [memberSearch, setMemberSearch] = useState("");
   const [editForm, setEditForm] = useState({
     title: "",
     description: "",
@@ -42,8 +44,26 @@ export default function TicketDetails() {
       .catch((e) => setError(getErrorMessage(e)))
       .finally(() => setLoading(false));
   }, [id]);
-  function startEditing() {
+  async function startEditing() {
     if (!ticket || user?.role !== "Admin") return;
+    setError("");
+    try {
+      const response = await api.get("/users/");
+      const payload = response.data?.data ?? response.data;
+      const rows = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.users)
+          ? payload.users
+          : [];
+      const activeMembers = rows
+        .filter((item: any) => item.role === "Member" && item.isActive !== false)
+        .map((item: any) => ({ name: item.name, email: item.email }))
+        .filter((item: { name: string; email: string }) => item.name && item.email);
+      setMembers(activeMembers);
+    } catch (e) {
+      setError(`Could not load members: ${getErrorMessage(e)}`);
+      return;
+    }
     setEditForm({
       title: ticket.title,
       description: ticket.description,
@@ -51,7 +71,7 @@ export default function TicketDetails() {
       priority: ticket.priority,
       assignedTo: ticket.assignedTo || "",
     });
-    setError("");
+    setMemberSearch("");
     setIsEditing(true);
   }
 
@@ -60,6 +80,15 @@ export default function TicketDetails() {
     if (user?.role !== "Admin") return;
     if (!editForm.title.trim() || !editForm.description.trim()) {
       setError("Title and description are required.");
+      return;
+    }
+    const assignment = editForm.assignedTo.trim();
+    if (
+      assignment &&
+      assignment !== "Unassigned" &&
+      !members.some((member) => member.email === assignment)
+    ) {
+      setError("Select an existing active Member from the assignee list.");
       return;
     }
 
@@ -71,7 +100,7 @@ export default function TicketDetails() {
         description: editForm.description.trim(),
         category: editForm.category as Ticket["category"],
         priority: editForm.priority as Ticket["priority"],
-        assignedTo: editForm.assignedTo.trim() || "Unassigned",
+        assignedTo: assignment || "Unassigned",
       });
       setTicket(updated);
       setIsEditing(false);
@@ -235,8 +264,16 @@ export default function TicketDetails() {
                 </label>
               </div>
               <label className="field">
-                <span>Assigned to (Member name or email)</span>
+                <span>Search Members</span>
                 <input
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  placeholder="Search by member name or email..."
+                />
+              </label>
+              <label className="field">
+                <span>Assigned to</span>
+                <select
                   value={editForm.assignedTo}
                   onChange={(e) =>
                     setEditForm((prev) => ({
@@ -244,8 +281,23 @@ export default function TicketDetails() {
                       assignedTo: e.target.value,
                     }))
                   }
-                  placeholder="Enter member name or email; leave blank for Unassigned"
-                />
+                >
+                  <option value="Unassigned">Unassigned</option>
+                  {members
+                    .filter((member) =>
+                      `${member.name} ${member.email}`
+                        .toLowerCase()
+                        .includes(memberSearch.toLowerCase())
+                    )
+                    .map((member) => (
+                      <option key={member.email} value={member.email}>
+                        {member.name} ({member.email})
+                      </option>
+                    ))}
+                </select>
+                <small className="muted">
+                  Only active Member accounts are available for assignment.
+                </small>
               </label>
               <div className="form-actions">
                 <button
