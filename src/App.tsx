@@ -7,6 +7,8 @@ import NewTicket from "./pages/NewTicket";
 import TicketDetails from "./pages/TicketDetails";
 import Login from "./pages/Login";
 import Users from "./pages/Users";
+import NotFound from "./pages/NotFound";
+
 export default function App() {
   return (
     <Routes>
@@ -22,7 +24,7 @@ export default function App() {
           </Route>
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
