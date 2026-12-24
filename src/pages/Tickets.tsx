@@ -7,32 +7,35 @@ import { getErrorMessage } from "../services/api";
 import { PriorityBadge, StatusBadge } from "../components/StatusBadge";
 import Loading from "../components/Loading";
 
-const TIMEOUT = 300;
+const TIMEOUT = 500;
 
 export default function Tickets() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [search, setSearch] = useState("");
+   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState("");
   const [priority, setPriority] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  
   useEffect(() => {
     setLoading(true);
     const params: Record<string, string | number> = { page: 1, limit: 100 };
-    if (search.trim()) params.search = search.trim();
+    if (debouncedSearch) params.search = debouncedSearch;
     if (status) params.status = status;
     if (priority) params.priority = priority;
     getTickets(params)
       .then(setTickets)
       .catch((e) => setError(getErrorMessage(e)))
       .finally(() => setLoading(false));
-  }, [search, status, priority]);
+  }, [debouncedSearch, status, priority]);
 
-  let debounceTimer: ReturnType<typeof setTimeout>;
-  function handleSearchChange(e: React.ChangeEvent<HTMLInputElement>) {
-    if (debounceTimer) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => setSearch(e.target.value), TIMEOUT);
-  }
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, TIMEOUT);
+    return () => clearTimeout(timer);
+  }, [search]);
   
   if (loading) return <Loading />;
   return (
@@ -53,7 +56,7 @@ export default function Tickets() {
           <Search size={17} />
           <input
             value={search}
-            onChange={handleSearchChange}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder="Search tickets..."
           />
         </label>

@@ -662,22 +662,6 @@ td small {
   padding-top: 0;
   border: 0;
 }
-.loading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 60px;
-  color: #8b95a5;
-  font-size: 12px;
-}
-.spinner {
-  width: 17px;
-  height: 17px;
-  border: 2px solid #dce2f4;
-  border-top-color: #536df2;
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
 @keyframes spin {
   to {
     transform: rotate(360deg);
