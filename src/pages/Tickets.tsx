@@ -7,6 +7,8 @@ import { getErrorMessage } from "../services/api";
 import { PriorityBadge, StatusBadge } from "../components/StatusBadge";
 import Loading from "../components/Loading";
 
+const TIMEOUT = 300;
+
 export default function Tickets() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [search, setSearch] = useState("");
@@ -25,6 +27,13 @@ export default function Tickets() {
       .catch((e) => setError(getErrorMessage(e)))
       .finally(() => setLoading(false));
   }, [search, status, priority]);
+
+  let debounceTimer: ReturnType<typeof setTimeout>;
+  function handleSearchChange(e: React.ChangeEvent<HTMLInputElement>) {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => setSearch(e.target.value), TIMEOUT);
+  }
+  
   if (loading) return <Loading />;
   return (
     <section>
@@ -44,7 +53,7 @@ export default function Tickets() {
           <Search size={17} />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={handleSearchChange}
             placeholder="Search tickets..."
           />
         </label>
